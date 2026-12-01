@@ -69,6 +69,8 @@ export function ConversationView({
   const [isListening, setIsListening] = useState(false);
   const [voiceInputError, setVoiceInputError] = useState<string | null>(null);
   const recognitionRef = useRef<any>(null);
+  const shouldKeepListeningRef = useRef(false);
+  const restartTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const bottomRef = useRef<HTMLDivElement | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
 
@@ -101,49 +103,89 @@ export function ConversationView({
   };
 
   const toggleVoiceInput = () => {
-    if (isListening) {
-      recognitionRef.current?.stop();
+    if (isListening || shouldKeepListeningRef.current) {
+      shouldKeepListeningRef.current = false;
+      if (restartTimerRef.current) clearTimeout(restartTimerRef.current);
+      restartTimerRef.current = null;
+      try { recognitionRef.current?.stop(); } catch { /* already stopped */ }
       setIsListening(false);
+      setVoiceInputError('Dictado detenido.');
       return;
     }
-    const speechWindow = window as Window & { SpeechRecognition?: new () => any; webkitSpeechRecognition?: new () => any };
+
+    const speechWindow = window as Window & {
+      SpeechRecognition?: new () => any;
+      webkitSpeechRecognition?: new () => any;
+    };
     const Recognition = speechWindow.SpeechRecognition || speechWindow.webkitSpeechRecognition;
     if (!Recognition) {
-      setVoiceInputError('Tu navegador no admite dictado por voz. Prueba con Chrome o Edge actualizado.');
+      setVoiceInputError('Este navegador no ofrece reconocimiento de voz compatible. Para dictar, usa Chrome o Edge actualizado y permite el micrófono.');
       return;
     }
-    setVoiceInputError(null);
-    const recognition = new Recognition();
-    recognition.lang = 'es-CO';
-    recognition.continuous = true;
-    recognition.interimResults = true;
-    recognition.onstart = () => setIsListening(true);
-    recognition.onresult = (event: any) => {
-      let finalTranscript = '';
-      let interimTranscript = '';
-      for (let i = event.resultIndex; i < event.results.length; i += 1) {
-        const transcript = event.results[i][0].transcript;
-        if (event.results[i].isFinal) finalTranscript += transcript;
-        else interimTranscript += transcript;
+
+    setVoiceInputError('Solicitando acceso al micrófono…');
+    shouldKeepListeningRef.current = true;
+
+    const startRecognition = () => {
+      if (!shouldKeepListeningRef.current) return;
+      const recognition = new Recognition();
+      recognition.lang = 'es-CO';
+      recognition.continuous = true;
+      recognition.interimResults = true;
+      recognition.onstart = () => {
+        setIsListening(true);
+        setVoiceInputError('Te estoy escuchando. Habla con naturalidad; pulsa el micrófono para terminar.');
+      };
+      recognition.onresult = (event: any) => {
+        let finalTranscript = '';
+        let interimTranscript = '';
+        for (let i = event.resultIndex; i < event.results.length; i += 1) {
+          const transcript = event.results[i][0].transcript;
+          if (event.results[i].isFinal) finalTranscript += transcript;
+          else interimTranscript += transcript;
+        }
+        if (finalTranscript) {
+          setInput((current) => `${current}${current && !current.endsWith(' ') ? ' ' : ''}${finalTranscript}`);
+        }
+        if (interimTranscript) setVoiceInputError(`Escuchando: ${interimTranscript}`);
+      };
+      recognition.onerror = (event: any) => {
+        if (event.error === 'aborted' && !shouldKeepListeningRef.current) return;
+        if (event.error === 'no-speech') {
+          setVoiceInputError('No detecté voz. Sigue hablando o pulsa el micrófono para detener.');
+          return;
+        }
+        shouldKeepListeningRef.current = false;
+        setIsListening(false);
+        const messages: Record<string, string> = {
+          'not-allowed': 'Permiso denegado. Activa el micrófono para este sitio desde el candado de la barra de direcciones.',
+          'service-not-allowed': 'El servicio de reconocimiento de voz está bloqueado por el navegador. Prueba Chrome o Edge.',
+          'audio-capture': 'No se detecta un micrófono. Comprueba que esté conectado y que ninguna otra aplicación lo esté bloqueando.',
+          network: 'El servicio de reconocimiento de voz perdió la conexión. Revisa Internet e inténtalo de nuevo.',
+          'language-not-supported': 'El navegador no admite reconocimiento en español de Colombia. Prueba Chrome o Edge.',
+        };
+        setVoiceInputError(messages[event.error] || `Falló el reconocimiento de voz (${event.error}). Revisa los permisos del micrófono e inténtalo otra vez.`);
+      };
+      recognition.onend = () => {
+        setIsListening(false);
+        if (shouldKeepListeningRef.current) {
+          restartTimerRef.current = setTimeout(() => {
+            restartTimerRef.current = null;
+            startRecognition();
+          }, 350);
+        }
+      };
+      recognitionRef.current = recognition;
+      try {
+        recognition.start();
+      } catch (error) {
+        shouldKeepListeningRef.current = false;
+        setIsListening(false);
+        setVoiceInputError('No se pudo iniciar el micrófono. Espera un momento, revisa los permisos y vuelve a pulsar.');
       }
-      if (finalTranscript) {
-        setInput((current) => `${current}${current && !current.endsWith(' ') ? ' ' : ''}${finalTranscript}`);
-      }
-      if (interimTranscript) setVoiceInputError(`Escuchando: ${interimTranscript}`);
-      else setVoiceInputError(null);
     };
-    recognition.onerror = (event: any) => {
-      setIsListening(false);
-      if (event.error === 'not-allowed' || event.error === 'service-not-allowed') {
-        setVoiceInputError('Permite el acceso al micrófono en los ajustes del navegador para dictar.');
-      } else if (event.error !== 'no-speech' && event.error !== 'aborted') {
-        setVoiceInputError('No fue posible reconocer la voz. Intenta nuevamente.');
-      }
-    };
-    recognition.onend = () => setIsListening(false);
-    recognitionRef.current = recognition;
-    try { recognition.start(); }
-    catch { setIsListening(false); setVoiceInputError('No se pudo iniciar el micrófono. Intenta nuevamente.'); }
+
+    startRecognition();
   };
 
   const toggleInsight = (id: string) => {
@@ -179,6 +221,9 @@ export function ConversationView({
   };
 
   useEffect(() => () => {
+    shouldKeepListeningRef.current = false;
+    if (restartTimerRef.current) clearTimeout(restartTimerRef.current);
+    try { recognitionRef.current?.stop(); } catch { /* already stopped */ }
     if ('speechSynthesis' in window) window.speechSynthesis.cancel();
   }, []);
 
