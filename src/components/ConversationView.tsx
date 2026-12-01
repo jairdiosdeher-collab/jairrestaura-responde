@@ -11,6 +11,8 @@ import {
   WifiOff,
   Volume2,
   VolumeX,
+  Mic,
+  MicOff,
 } from 'lucide-react';
 import { CONVERSATION_STARTERS } from '../data/microinterventions';
 import type {
@@ -64,6 +66,9 @@ export function ConversationView({
   const [expandedInsightIds, setExpandedInsightIds] = useState<Record<string, boolean>>({});
   const [imgFailed, setImgFailed] = useState(false);
   const [speakingMessageId, setSpeakingMessageId] = useState<string | null>(null);
+  const [isListening, setIsListening] = useState(false);
+  const [voiceInputError, setVoiceInputError] = useState<string | null>(null);
+  const recognitionRef = useRef<any>(null);
   const bottomRef = useRef<HTMLDivElement | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
 
@@ -93,6 +98,52 @@ export function ConversationView({
     setInput(e.target.value);
     e.target.style.height = 'auto';
     e.target.style.height = `${Math.min(e.target.scrollHeight, 180)}px`;
+  };
+
+  const toggleVoiceInput = () => {
+    if (isListening) {
+      recognitionRef.current?.stop();
+      setIsListening(false);
+      return;
+    }
+    const speechWindow = window as Window & { SpeechRecognition?: new () => any; webkitSpeechRecognition?: new () => any };
+    const Recognition = speechWindow.SpeechRecognition || speechWindow.webkitSpeechRecognition;
+    if (!Recognition) {
+      setVoiceInputError('Tu navegador no admite dictado por voz. Prueba con Chrome o Edge actualizado.');
+      return;
+    }
+    setVoiceInputError(null);
+    const recognition = new Recognition();
+    recognition.lang = 'es-CO';
+    recognition.continuous = true;
+    recognition.interimResults = true;
+    recognition.onstart = () => setIsListening(true);
+    recognition.onresult = (event: any) => {
+      let finalTranscript = '';
+      let interimTranscript = '';
+      for (let i = event.resultIndex; i < event.results.length; i += 1) {
+        const transcript = event.results[i][0].transcript;
+        if (event.results[i].isFinal) finalTranscript += transcript;
+        else interimTranscript += transcript;
+      }
+      if (finalTranscript) {
+        setInput((current) => `${current}${current && !current.endsWith(' ') ? ' ' : ''}${finalTranscript}`);
+      }
+      if (interimTranscript) setVoiceInputError(`Escuchando: ${interimTranscript}`);
+      else setVoiceInputError(null);
+    };
+    recognition.onerror = (event: any) => {
+      setIsListening(false);
+      if (event.error === 'not-allowed' || event.error === 'service-not-allowed') {
+        setVoiceInputError('Permite el acceso al micrófono en los ajustes del navegador para dictar.');
+      } else if (event.error !== 'no-speech' && event.error !== 'aborted') {
+        setVoiceInputError('No fue posible reconocer la voz. Intenta nuevamente.');
+      }
+    };
+    recognition.onend = () => setIsListening(false);
+    recognitionRef.current = recognition;
+    try { recognition.start(); }
+    catch { setIsListening(false); setVoiceInputError('No se pudo iniciar el micrófono. Intenta nuevamente.'); }
   };
 
   const toggleInsight = (id: string) => {
@@ -511,6 +562,16 @@ export function ConversationView({
             className="flex-1 resize-none bg-transparent px-3 py-2 text-sm sm:text-[15px] text-[#18201E] dark:text-[#EDF2EF] placeholder:text-[#7A8783] dark:placeholder:text-[#7B8B85] focus:outline-none max-h-[180px]"
           />
           <button
+            type="button"
+            onClick={toggleVoiceInput}
+            disabled={isLoading}
+            aria-label={isListening ? 'Detener dictado por voz' : 'Hablar con el micrófono'}
+            title={isListening ? 'Detener micrófono' : 'Hablar'}
+            className={`h-10 w-10 inline-flex items-center justify-center rounded-lg border transition-colors shrink-0 focus-visible:outline-2 focus-visible:outline-[#2E5A4C] ${isListening ? 'bg-red-600 text-white border-red-600 animate-pulse' : 'bg-[#F2F6F4] dark:bg-[#202B26] text-[#2E5A4C] dark:text-[#9BD7C1] border-[#D4DBD8] dark:border-[#34423D] hover:border-[#2E5A4C]'}`}
+          >
+            {isListening ? <MicOff className="w-4 h-4" /> : <Mic className="w-4 h-4" />}
+          </button>
+          <button
             type="submit"
             disabled={isLoading || !input.trim()}
             aria-label="Enviar mensaje"
@@ -519,6 +580,7 @@ export function ConversationView({
             <ArrowUp className="w-4 h-4" />
           </button>
         </form>
+        {voiceInputError && <p role="status" className="mt-2 text-xs text-[#52605C] dark:text-[#9BD7C1]">{voiceInputError}</p>}
         <p className="mt-2 text-xs text-[#52605C] dark:text-[#8E9C96]">
           {isOnline
             ? 'Modo en línea (Gemini) · Almacenamiento local en IndexedDB · No sustituye psicoterapia ni atención médica.'
