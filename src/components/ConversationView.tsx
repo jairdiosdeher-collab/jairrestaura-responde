@@ -446,7 +446,7 @@ export function ConversationView({
       </div>
 
       {/* Composer */}
-      <div className="shrink-0 border-t border-[#E2E6E4] dark:border-[#2A3531] bg-[#F6F7F6] dark:bg-[#0E1311] px-3 sm:px-6 lg:px-10 pt-3.5 pb-[4.5rem] md:pb-20">
+      <div className="shrink-0 border-t border-[#E2E6E4] dark:border-[#2A3531] bg-[#F6F7F6] dark:bg-[#0E1311] px-3 sm:px-6 lg:px-10 pt-3.5 pb-4 md:pb-5">
         <form
           onSubmit={handleSubmit}
           className="bg-white dark:bg-[#18201D] border border-[#D4DBD8] dark:border-[#34423D] focus-within:border-[#2E5A4C] dark:focus-within:border-[#65B397] rounded-xl p-2 flex items-end gap-2 transition-colors"
