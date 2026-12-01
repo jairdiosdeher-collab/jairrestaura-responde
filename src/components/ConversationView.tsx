@@ -110,9 +110,16 @@ export function ConversationView({
     window.speechSynthesis.cancel();
     const utterance = new SpeechSynthesisUtterance(text);
     utterance.lang = 'es-CO';
-    utterance.rate = 0.95;
+    // Voz masculina en español, ritmo pausado y tono más grave.
+    utterance.rate = 0.88;
+    utterance.pitch = 0.82;
+    utterance.volume = 1;
     const voices = window.speechSynthesis.getVoices();
-    const voice = voices.find((v) => v.lang.toLowerCase().startsWith('es-co')) || voices.find((v) => v.lang.toLowerCase().startsWith('es'));
+    const spanishVoices = voices.filter((v) => v.lang.toLowerCase().startsWith('es'));
+    const maleHints = ['pablo','jorge','diego','raul','raúl','alvaro','álvaro','enrique','juan','carlos','miguel','andres','andrés','manuel','antonio','luis','roberto','pedro','male','masculino'];
+    let voice = spanishVoices.find((v) => maleHints.some((hint) => v.name.toLowerCase().includes(hint)));
+    if (!voice) voice = spanishVoices.find((v) => v.lang.toLowerCase() === 'es-co');
+    if (!voice) voice = spanishVoices[0];
     if (voice) utterance.voice = voice;
     utterance.onend = () => setSpeakingMessageId((current) => current === id ? null : current);
     utterance.onerror = () => setSpeakingMessageId(null);
