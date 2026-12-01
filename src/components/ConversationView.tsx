@@ -101,7 +101,7 @@ export function ConversationView({
     .find((m) => m.analysis?.safetyFlag && m.analysis.safetyFlag.level !== 'none');
 
   return (
-    <div className="flex flex-col h-[calc(100vh-4rem)] max-w-[920px] mx-auto w-full">
+    <div className="flex flex-col h-[calc(100dvh-4rem)] min-h-0 max-w-[1440px] mx-auto w-full">
       {/* Transparent Offline or Reconnection Status Bar */}
       {!isOnline && (
         <div
@@ -159,7 +159,7 @@ export function ConversationView({
       )}
 
       {/* Scrollable conversation canvas */}
-      <div className="flex-1 overflow-y-auto px-4 sm:px-8 py-6 sm:py-8">
+      <div className="flex-1 min-h-0 overflow-y-auto px-3 sm:px-6 lg:px-10 py-4 sm:py-6 lg:py-8">
         {messages.length === 0 ? (
           <div className="space-y-8">
             {/* Editorial Welcome Split */}
@@ -307,7 +307,7 @@ export function ConversationView({
 
                     {/* Message body */}
                     <div
-                      className={`max-w-[70ch] text-[15px] leading-[1.7] dark:tracking-[0.01em] whitespace-pre-wrap ${
+                      className={`max-w-[95%] md:max-w-[100ch] text-[15px] leading-[1.7] dark:tracking-[0.01em] whitespace-pre-wrap ${
                         isUser
                           ? 'bg-[#EAEFED] dark:bg-[#21332C] text-[#18201E] dark:text-[#EDF2EF] px-5 py-3.5 rounded-2xl rounded-tr-sm'
                           : 'bg-white dark:bg-[#18201D] border border-[#E2E6E4] dark:border-[#2A3531] text-[#18201E] dark:text-[#EDF2EF] px-5 sm:px-6 py-4 sm:py-5 rounded-2xl rounded-tl-sm'
@@ -446,7 +446,7 @@ export function ConversationView({
       </div>
 
       {/* Composer */}
-      <div className="border-t border-[#E2E6E4] dark:border-[#2A3531] bg-[#F6F7F6] dark:bg-[#0E1311] px-4 sm:px-8 pt-3.5 pb-[4.5rem] md:pb-20">
+      <div className="shrink-0 border-t border-[#E2E6E4] dark:border-[#2A3531] bg-[#F6F7F6] dark:bg-[#0E1311] px-3 sm:px-6 lg:px-10 pt-3.5 pb-[4.5rem] md:pb-20">
         <form
           onSubmit={handleSubmit}
           className="bg-white dark:bg-[#18201D] border border-[#D4DBD8] dark:border-[#34423D] focus-within:border-[#2E5A4C] dark:focus-within:border-[#65B397] rounded-xl p-2 flex items-end gap-2 transition-colors"
