@@ -262,7 +262,7 @@ export function SessionSidebar({
 
   return (
     <>
-      <aside className="hidden lg:block w-[272px] shrink-0 h-[calc(100vh-4rem)] sticky top-16">
+      <aside className="hidden lg:block w-[248px] xl:w-[264px] shrink-0 h-[calc(100dvh-4rem)] sticky top-16">
         {sidebarBody}
       </aside>
 
