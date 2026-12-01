@@ -9,6 +9,8 @@ import {
   RefreshCw,
   Wifi,
   WifiOff,
+  Volume2,
+  VolumeX,
 } from 'lucide-react';
 import { CONVERSATION_STARTERS } from '../data/microinterventions';
 import type {
@@ -61,6 +63,7 @@ export function ConversationView({
   const [input, setInput] = useState('');
   const [expandedInsightIds, setExpandedInsightIds] = useState<Record<string, boolean>>({});
   const [imgFailed, setImgFailed] = useState(false);
+  const [speakingMessageId, setSpeakingMessageId] = useState<string | null>(null);
   const bottomRef = useRef<HTMLDivElement | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
 
@@ -95,6 +98,31 @@ export function ConversationView({
   const toggleInsight = (id: string) => {
     setExpandedInsightIds((prev) => ({ ...prev, [id]: !prev[id] }));
   };
+
+  const stopReading = () => {
+    if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+    setSpeakingMessageId(null);
+  };
+
+  const readMessageAloud = (id: string, text: string) => {
+    if (!('speechSynthesis' in window) || !text.trim()) return;
+    if (speakingMessageId === id) { stopReading(); return; }
+    window.speechSynthesis.cancel();
+    const utterance = new SpeechSynthesisUtterance(text);
+    utterance.lang = 'es-CO';
+    utterance.rate = 0.95;
+    const voices = window.speechSynthesis.getVoices();
+    const voice = voices.find((v) => v.lang.toLowerCase().startsWith('es-co')) || voices.find((v) => v.lang.toLowerCase().startsWith('es'));
+    if (voice) utterance.voice = voice;
+    utterance.onend = () => setSpeakingMessageId((current) => current === id ? null : current);
+    utterance.onerror = () => setSpeakingMessageId(null);
+    setSpeakingMessageId(id);
+    window.speechSynthesis.speak(utterance);
+  };
+
+  useEffect(() => () => {
+    if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+  }, []);
 
   const latestUrgentMessage = [...messages]
     .reverse()
@@ -291,6 +319,12 @@ export function ConversationView({
                       </span>
                       <span aria-hidden="true">·</span>
                       <span className="tabular-nums">{formatTime(msg.timestamp)}</span>
+                      {!isUser && (
+                        <button type="button" onClick={() => readMessageAloud(msg.id, msg.content)} aria-label={speakingMessageId === msg.id ? 'Detener lectura en voz alta' : 'Leer respuesta en voz alta'} title={speakingMessageId === msg.id ? 'Detener lectura' : 'Escuchar respuesta'} className="inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-xs font-medium text-[#2E5A4C] dark:text-[#9BD7C1] bg-white/70 dark:bg-[#1E2824] border border-[#D4DBD8] dark:border-[#34423D] hover:border-[#2E5A4C] dark:hover:border-[#65B397] transition-colors">
+                          {speakingMessageId === msg.id ? <VolumeX className="w-3.5 h-3.5" /> : <Volume2 className="w-3.5 h-3.5" />}
+                          <span>{speakingMessageId === msg.id ? 'Detener' : 'Escuchar'}</span>
+                        </button>
+                      )}
                       {!isUser && msg.analysis?.selectedStyle && (
                         <>
                           <span aria-hidden="true">·</span>
